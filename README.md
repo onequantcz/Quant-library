@@ -353,19 +353,19 @@ The coursework reports **1,040 aligned transformed observations**. The repositor
 
 The original price and index levels are not modelled directly. The analysis uses logarithmic returns for Shell and logarithmic differences for GRI.
 
-For the Shell closing price \(P_t\):
+For the Shell closing price $P_t$:
 
-$$
+```math
 r_t^S=\log(P_t)-\log(P_{t-1})
-=\log\left(\frac{P_t}{P_{t-1}}\right)
-$$
+=\log(\frac{P_t}{P_{t-1}})
+```
 
-For the geopolitical risk index \(G_t\):
+For the geopolitical risk index $G_t$:
 
-$$
+```math
 r_t^G=\log(G_t)-\log(G_{t-1})
-=\log\left(\frac{G_t}{G_{t-1}}\right)
-$$
+=\log(\frac{G_t}{G_{t-1}})
+```
 
 This transformation puts both series on a relative-change scale and is more suitable for conditional-moment modelling than the non-stationary level series.
 
@@ -423,27 +423,27 @@ The theoretical motivation of the coursework is connected to stochastic-volatili
 
 The observation equation is:
 
-$$
+```math
 y_t=\mu_t+\varepsilon_t
-$$
+```
 
 with:
 
-$$
+```math
 \varepsilon_t=\sqrt{h_t}\,z_t,
 \qquad
 E(z_t\mid\mathcal F_{t-1})=0,
 \qquad
 E(z_t^2\mid\mathcal F_{t-1})=1
-$$
+```
 
-where \(h_t\) is the conditional variance and \(z_t\) is the standardized innovation.
+where $h_t$ is the conditional variance and $z_t$ is the standardized innovation.
 
 #### Conditional mean
 
 The conditional mean can contain drift, autoregressive terms, moving-average terms and explanatory variables:
 
-$$
+```math
 \mu_t
 =
 c+
@@ -452,28 +452,28 @@ c+
 \sum_{j=1}^{q}\theta_j\varepsilon_{t-j}
 +
 X_t'\beta
-$$
+```
 
 For Shell, the selected specification is ARMA(0,0):
 
-$$
+```math
 \mu_t^S=c_S
-$$
+```
 
 For GRI, the selected specification is ARMA(1,1):
 
-$$
+```math
 \mu_t^G
 =
 c_G+\phi_1r_{t-1}^G
 +\theta_1\varepsilon_{t-1}^G
-$$
+```
 
 #### Conditional variance and asymmetric response
 
 The variance equation extends the standard GARCH structure with a GJR term:
 
-$$
+```math
 \begin{aligned}
 h_t={}&\omega
 +\sum_{i=1}^{r}\alpha_i\varepsilon_{t-i}^{2}\\
@@ -481,38 +481,38 @@ h_t={}&\omega
 \mathbf 1(\varepsilon_{t-i}<0)\varepsilon_{t-i}^{2}\\
 &+\sum_{j=1}^{s}\beta_jh_{t-j}
 \end{aligned}
-$$
+```
 
-The indicator function activates the asymmetric contribution when the corresponding innovation is negative. A positive \(\gamma_i\) therefore allows a negative innovation to contribute more to future conditional variance than a positive innovation of the same absolute size.
+The indicator function activates the asymmetric contribution when the corresponding innovation is negative. A positive $\gamma_i$ therefore allows a negative innovation to contribute more to future conditional variance than a positive innovation of the same absolute size.
 
 The fitted empirical variance models use two ARCH lags, two GARCH lags and two GJR lags.
 
 #### Student-t likelihood
 
-The innovations are modelled using a variance-standardized Student-t distribution with \(\nu>2\) degrees of freedom.
+The innovations are modelled using a variance-standardized Student-t distribution with $\nu>2$ degrees of freedom.
 
 Its conditional density is:
 
-$$
+```math
 \begin{aligned}
 f(\varepsilon_t\mid\mathcal F_{t-1})
 ={}&
 \frac{\Gamma((\nu+1)/2)}
 {\Gamma(\nu/2)\sqrt{(\nu-2)\pi h_t}}\\
 &\times
-\left(
+(
 1+\frac{\varepsilon_t^2}{(\nu-2)h_t}
-\right)^{-(\nu+1)/2}
+)^{-(\nu+1)/2}
 \end{aligned}
-$$
+```
 
 The conditional log-likelihood is accumulated over observations after the initialization or warm-up period:
 
-$$
+```math
 \ell(\vartheta)=
 \sum_{t=t_0+1}^{T}
 \log f(\varepsilon_t\mid\mathcal F_{t-1};\vartheta)
-$$
+```
 
 The degrees of freedom are estimated jointly with the mean and variance parameters. This allows the model to account for the heavy tails observed in both empirical series.
 
@@ -522,7 +522,7 @@ The model-selection procedure was not based on one arbitrarily chosen starting p
 
 The coursework considered economically admissible combinations of ARMA mean orders and GJR-GARCH variance orders. Multiple initial parameter configurations were used for each candidate model, after which the resulting likelihood values and residual diagnostics were compared.
 
-The engine's multistart routine receives a list of model specifications and estimates each candidate independently. Failed estimations and non-finite likelihood values are discarded; successful candidates are sorted by log-likelihood, and the best \(k\) fits are returned. The corresponding DCC routine applies the same principle to multivariate specifications.
+The engine's multistart routine receives a list of model specifications and estimates each candidate independently. Failed estimations and non-finite likelihood values are discarded; successful candidates are sorted by log-likelihood, and the best $k$ fits are returned. The corresponding DCC routine applies the same principle to multivariate specifications.
 
 An important implementation distinction: the multistart function ranks a supplied list of specifications; it does not itself generate the full ARMA/GJR order grid. The candidate specification list is constructed by the empirical workflow.
 
@@ -535,15 +535,15 @@ For the reported marginal comparison, the selected null and extended specificati
 
 The likelihood-ratio statistic for nested specifications is:
 
-$$
-LR=2\left(\ell_{\mathrm{full}}-\ell_{\mathrm{null}}\right)
-$$
+```math
+LR=2(\ell_{\mathrm{full}}-\ell_{\mathrm{null}})
+```
 
 The comparison adds six variance parameters, so the coursework uses the conventional asymptotic reference:
 
-$$
+```math
 LR\sim\chi^2(6)
-$$
+```
 
 #### Model comparison
 
@@ -578,14 +578,14 @@ The selected specification is ARMA(0,0)-GJR-GARCH(2,2) with Student-t innovation
 | Parameter | Estimate | p-value |
 |---|---:|---:|
 | Drift | 0.001132 | 0.00266 |
-| \(\omega\) | 0.00001926 | 0.30217 |
-| \(\alpha_1\) | 0.099949 | 0.04942 |
-| \(\alpha_2\) | 0.043746 | 0.09595 |
-| \(\beta_1\) | 0.000000888 | 0.99462 |
-| \(\beta_2\) | 0.773331 | 0.000000063 |
-| \(\nu\) | 4.451748 | 0.000000002 |
-| \(\gamma_1\) | 0.018412 | 0.78463 |
-| \(\gamma_2\) | 0.000001873 | 0.99069 |
+| $\omega$ | 0.00001926 | 0.30217 |
+| $\alpha_1$ | 0.099949 | 0.04942 |
+| $\alpha_2$ | 0.043746 | 0.09595 |
+| $\beta_1$ | 0.000000888 | 0.99462 |
+| $\beta_2$ | 0.773331 | 0.000000063 |
+| $\nu$ | 4.451748 | 0.000000002 |
+| $\gamma_1$ | 0.018412 | 0.78463 |
+| $\gamma_2$ | 0.000001873 | 0.99069 |
 
 The estimated degrees of freedom indicate pronounced heavy tails. The second GARCH lag accounts for most of the estimated volatility persistence. The two GJR coefficients are individually imprecise, so the simulated sign-dependent response should be interpreted as a property of the fitted recursion rather than as strong coefficient-level evidence for asymmetry.
 
@@ -596,16 +596,16 @@ The selected specification is ARMA(1,1)-GJR-GARCH(2,2), also with Student-t inno
 | Parameter | Estimate | p-value |
 |---|---:|---:|
 | Drift | -0.00075923 | 0.677802 |
-| \(\phi_1\) | 0.17628850 | 0.00081787 |
-| \(\theta_1\) | -0.78884760 | < 0.000001 |
-| \(\omega\) | 0.02539424 | 0.026937 |
-| \(\alpha_1\) | 0.07930761 | 0.03318396 |
-| \(\alpha_2\) | 0.03505191 | 0.402431 |
-| \(\beta_1\) | 0.00000040 | 0.998655 |
-| \(\beta_2\) | 0.52608440 | 0.00189048 |
-| \(\nu\) | 11.261950 | 0.00116696 |
-| \(\gamma_1\) | 0.00000003 | 0.998655 |
-| \(\gamma_2\) | 0.11200330 | 0.082797 |
+| $\phi_1$ | 0.17628850 | 0.00081787 |
+| $\theta_1$ | -0.78884760 | < 0.000001 |
+| $\omega$ | 0.02539424 | 0.026937 |
+| $\alpha_1$ | 0.07930761 | 0.03318396 |
+| $\alpha_2$ | 0.03505191 | 0.402431 |
+| $\beta_1$ | 0.00000040 | 0.998655 |
+| $\beta_2$ | 0.52608440 | 0.00189048 |
+| $\nu$ | 11.261950 | 0.00116696 |
+| $\gamma_1$ | 0.00000003 | 0.998655 |
+| $\gamma_2$ | 0.11200330 | 0.082797 |
 
 Both ARMA coefficients are statistically significant, supporting short-run conditional-mean dynamics in the GRI series. The second GJR coefficient is positive but does not reach the 5% significance threshold. The estimated degrees of freedom are higher than for Shell, indicating comparatively less pronounced tail heaviness.
 
@@ -613,9 +613,9 @@ Both ARMA coefficients are statistically significant, supporting short-run condi
 
 The standardized innovations are obtained as:
 
-$$
+```math
 z_t=\frac{\hat\varepsilon_t}{\sqrt{\hat h_t}}
-$$
+```
 
 Their stationarity, remaining serial dependence, conditional heteroskedasticity and distributional characteristics are examined.
 
@@ -647,25 +647,25 @@ The Jarque–Bera test rejects Gaussianity for both standardized residual series
 
 For a symmetric innovation distribution with unit variance and no variance regressors, the approximate GJR-GARCH persistence measure is:
 
-$$
+```math
 \rho=
 \sum_i\alpha_i+
 \sum_j\beta_j+
 \frac{1}{2}\sum_i\gamma_i
-$$
+```
 
 The corresponding long-run conditional variance is:
 
-$$
+```math
 \bar h=\frac{\omega}{1-\rho}
-$$
+```
 
 Using the estimated coefficients:
 
 | Quantity | Shell | GRI |
 |---|---:|---:|
-| Approximate persistence \(\rho\) | 0.9262 | 0.6964 |
-| Long-run variance \(\bar h\) | 0.000261 | 0.08366 |
+| Approximate persistence $\rho$ | 0.9262 | 0.6964 |
+| Long-run variance $\bar h$ | 0.000261 | 0.08366 |
 | Long-run standard deviation | 1.62% | 0.2892 |
 
 Shell exhibits substantially greater volatility persistence. The model-implied variance returns more slowly to its long-run level than in the GRI process. These persistence values are model-based summaries under the stated symmetric-innovation approximation.
@@ -679,28 +679,28 @@ The implementation compares two parallel Monte Carlo trajectories:
 - A baseline path in which the latest historical innovation is replaced by a randomly generated standardized innovation.
 - A counterfactual path in which the latest historical innovation is replaced by a prespecified standardized shock.
 
-The same future innovations are used in each pair of trajectories. The conditional-variance response at horizon \(h\) is estimated as:
+The same future innovations are used in each pair of trajectories. The conditional-variance response at horizon $h$ is estimated as:
 
-$$
+```math
 IRF_h(a)=
 \frac{1}{M}
 \sum_{m=1}^{M}
-\left[
+[
 h_{T+h}^{(m,\mathrm{shock}\ a)}
 -
 h_{T+h}^{(m,\mathrm{baseline})}
-\right]
-$$
+]
+```
 
 The reported half-life is the first horizon at which the absolute response falls below half of its initial magnitude:
 
-$$
+```math
 HL(a)=
 \min\left\{
 h\geq1:
 |IRF_h(a)|\leq\frac{1}{2}|IRF_1(a)|
 \right\}
-$$
+```
 
 The empirical exercise uses **5,000 Monte Carlo paths** and a **200-period horizon**.
 
@@ -740,20 +740,20 @@ For each simulated path, future standardized innovations are generated from the 
 
 The point forecast of conditional variance is calculated as:
 
-$$
+```math
 \hat h_{T+k}=
 \frac{1}{M}\sum_{m=1}^{M}h_{T+k}^{(m)}
-$$
+```
 
 Prediction intervals are obtained from the empirical quantiles of the simulated paths:
 
-$$
+```math
 PI_{1-\alpha}(T+k)=
-\left[
+[
 Q_{\alpha/2}(h_{T+k}),
 Q_{1-\alpha/2}(h_{T+k})
-\right]
-$$
+]
+```
 
 The empirical forecasts use **5,000 simulated trajectories** and a **30-observation horizon**.
 
@@ -765,13 +765,13 @@ The forecast gradually approaches the estimated long-run conditional variance of
 
 Because the model is estimated on logarithmic returns, reconstruction of the price level uses cumulative exponentiation:
 
-$$
+```math
 \hat P_{T+h}
 =
-P_T\exp\left(
+P_T\exp(
 \sum_{j=1}^{h}\hat r_{T+j}
-\right)
-$$
+)
+```
 
 The coursework reports a Shell drift estimate of 0.001132 per trading observation. This gives a model-implied central price trajectory, but the drift extrapolation should not be interpreted as a validated long-term expected return. The main contribution of the forecast is the propagation of conditional volatility and the resulting uncertainty around the future trajectory.
 
@@ -793,29 +793,29 @@ After fitting the marginal models, the next step is to investigate whether addit
 
 Let the vector of marginal innovations be:
 
-$$
+```math
 \varepsilon_t=
 \begin{pmatrix}
 \varepsilon_t^S\\
 \varepsilon_t^G
 \end{pmatrix}
-$$
+```
 
 and the diagonal matrix of conditional standard deviations be:
 
-$$
+```math
 D_t=
 \begin{pmatrix}
 \sqrt{h_t^S}&0\\
 0&\sqrt{h_t^G}
 \end{pmatrix}
-$$
+```
 
 The standardized innovation vector is:
 
-$$
+```math
 z_t=D_t^{-1}\varepsilon_t
-$$
+```
 
 This transformation removes the estimated marginal conditional-volatility scale and provides the input for the multivariate residual-dependence analysis.
 
@@ -831,9 +831,9 @@ The standardized innovations were examined using time-series plots and scatterpl
 
 To investigate possible remaining linear predictive dependence, bivariate VAR models of orders one through four were estimated:
 
-$$
+```math
 z_t=c+\sum_{i=1}^{p}A_i z_{t-i}+u_t
-$$
+```
 
 The first-order model produces one notable result: the first lag of GRI in the Shell equation is negative and statistically significant at the 5% level.
 
@@ -873,52 +873,52 @@ The multivariate analysis then turns from conditional means to the dynamic covar
 
 The conditional covariance matrix is decomposed into marginal volatility and conditional correlation:
 
-$$
+```math
 H_t=D_tR_tD_t
-$$
+```
 
-where \(D_t\) contains the marginal conditional standard deviations and \(R_t\) is the conditional correlation matrix.
+where $D_t$ contains the marginal conditional standard deviations and $R_t$ is the conditional correlation matrix.
 
 #### DCC recursion
 
 For standard DCC, the auxiliary covariance matrix follows:
 
-$$
+```math
 Q_t=
-\left(1-\sum_i a_i-\sum_j b_j\right)\bar Q
+(1-\sum_i a_i-\sum_j b_j)\bar Q
 +\sum_i a_i z_{t-i}z_{t-i}'
 +\sum_j b_jQ_{t-j}
-$$
+```
 
-The correlation matrix is obtained by normalizing the diagonal elements of \(Q_t\):
+The correlation matrix is obtained by normalizing the diagonal elements of $Q_t$:
 
-$$
+```math
 R_t=
-\operatorname{diag}(Q_t)^{-1/2}
+\mathrm{diag}(Q_t)^{-1/2}
 Q_t
-\operatorname{diag}(Q_t)^{-1/2}
-$$
+\mathrm{diag}(Q_t)^{-1/2}
+```
 
 The asymmetric DCC extension introduces a separate response to negative standardized innovations. Define:
 
-$$
+```math
 z_t^-=z_t\odot\mathbf 1(z_t<0),
 \qquad
 \bar N=\frac{1}{T}\sum_{t=1}^{T}z_t^-z_t^{-'}
-$$
+```
 
 The aDCC recursion becomes:
 
-$$
+```math
 \begin{aligned}
 Q_t={}&
-\left(1-\sum_i a_i-\sum_j b_j\right)\bar Q
+(1-\sum_i a_i-\sum_j b_j)\bar Q
 -\sum_k\gamma_k\bar N\\
 &+\sum_i a_i z_{t-i}z_{t-i}'
 +\sum_j b_jQ_{t-j}
 +\sum_k\gamma_k z_{t-k}^-z_{t-k}^{-'}
 \end{aligned}
-$$
+```
 
 The engine estimates the DCC/aDCC likelihood separately from the marginal GARCH likelihood. It standardizes the marginal innovations, constructs the unconditional correlation and negative-shock moment matrices, filters the Q recursion, normalizes Q into R and evaluates the multivariate Gaussian or Student-t likelihood. The analytic DCC score is implemented through a reverse/adjoint recursion.
 
@@ -936,8 +936,8 @@ The reference DCC(1,1) estimates are:
 
 | Parameter | Estimate | Standard error | p-value |
 |---|---:|---:|---:|
-| \(\alpha\) | 0.0284 | 0.0363 | 0.4337 |
-| \(\beta\) | 0.000005 | 0.0008 | 0.9946 |
+| $\alpha$ | 0.0284 | 0.0363 | 0.4337 |
+| $\beta$ | 0.000005 | 0.0008 | 0.9946 |
 
 Neither parameter is statistically significant. The estimates do not provide evidence of a meaningful dynamic correlation update mechanism in this specification.
 
@@ -947,11 +947,11 @@ The expanded model produces:
 
 | Parameter | Estimate | Standard error |
 |---|---:|---:|
-| \(\alpha_1\) | 2.01 × 10⁻¹¹ | Not available |
-| \(\alpha_2\) | 3.63 × 10⁻⁹ | Not available |
-| \(\beta_1\) | 0.9886 | Not available |
-| \(\beta_2\) | 0.0105 | Not available |
-| Degrees of freedom \(\nu\) | 7.0844 | 0.8643 |
+| $\alpha_1$ | 2.01 × 10⁻¹¹ | Not available |
+| $\alpha_2$ | 3.63 × 10⁻⁹ | Not available |
+| $\beta_1$ | 0.9886 | Not available |
+| $\beta_2$ | 0.0105 | Not available |
+| Degrees of freedom $\nu$ | 7.0844 | 0.8643 |
 
 The p-value for the Student-t degrees of freedom is 2.47 × 10⁻¹⁶. Standard errors for the dynamic-correlation coefficients were unavailable because of identification and numerical-conditioning problems.
 
@@ -965,15 +965,15 @@ The rolling correlation exhibits visible local variation, but the parametric DCC
 
 #### Reconstructed conditional covariance
 
-For the reported DCC(2,2) Student-t specification, the estimated conditional covariance matrix at observation \(t=150\) is:
+For the reported DCC(2,2) Student-t specification, the estimated conditional covariance matrix at observation $t=150$ is:
 
-$$
+```math
 \hat H_{150}=
 \begin{pmatrix}
 0.0002129&0.0001129\\
 0.0001129&0.0115509
 \end{pmatrix}
-$$
+```
 
 The implied conditional correlation at this observation is approximately 0.072. The matrix shows a substantial difference in marginal variance scales between the two series, while their contemporaneous linear dependence remains relatively weak.
 
@@ -983,30 +983,30 @@ The estimated marginal volatilities and conditional correlation can be combined 
 
 The reported DCC(2,2) Student-t model estimates:
 
-$$
+```math
 \nu=7.0844
-$$
+```
 
-If \(H_t\) denotes the covariance matrix of the bivariate Student-t innovation vector, the corresponding scale matrix is:
+If $H_t$ denotes the covariance matrix of the bivariate Student-t innovation vector, the corresponding scale matrix is:
 
-$$
+```math
 S_t=\frac{\nu-2}{\nu}H_t
-$$
+```
 
-For a two-dimensional innovation vector \(e_t\), the conditional density is:
+For a two-dimensional innovation vector $e_t$, the conditional density is:
 
-$$
+```math
 \begin{aligned}
 f(e_t\mid\mathcal F_{t-1})
 ={}&
 \frac{\Gamma((\nu+2)/2)}
 {\Gamma(\nu/2)(\nu-2)\pi\sqrt{|H_t|}}\\
 &\times
-\left(
+(
 1+\frac{e_t'H_t^{-1}e_t}{\nu-2}
-\right)^{-(\nu+2)/2}
+)^{-(\nu+2)/2}
 \end{aligned}
-$$
+```
 
 This representation combines the estimated marginal conditional variances, their covariance and the heavy-tailed joint innovation distribution.
 
@@ -1018,23 +1018,23 @@ This representation combines the estimated marginal conditional variances, their
 
 The squared Mahalanobis distance measures the joint deviation of an observation from the conditional mean while accounting for the full covariance structure:
 
-$$
+```math
 D_t^2=e_t'H_t^{-1}e_t
-$$
+```
 
 For a covariance-standardized bivariate Student-t distribution:
 
-$$
+```math
 D_t^2\sim\frac{\nu-2}{\nu}\,2F_{2,\nu}
-$$
+```
 
 The corresponding 95% threshold is:
 
-$$
+```math
 q_{0.95}=
 \frac{\nu-2}{\nu}\,
 2F_{2,\nu;0.95}
-$$
+```
 
 This provides a multivariate reference for identifying observations with unusually large joint deviations, rather than examining extreme values in each marginal series independently.
 
