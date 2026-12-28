@@ -328,204 +328,799 @@ The DCC analytic gradient uses a reverse/adjoint recursion through the Q process
 
 ## 08 / Empirical case study: Shell PLC and geopolitical risk
 
-The accompanying coursework applies the engine to daily Shell PLC prices and the Daily Geopolitical Risk Index (GRI/GPR). Shell prices are transformed into log returns; the GRI series is transformed into log differences before conditional-mean and conditional-volatility models are estimated.
+This case study demonstrates the application of the custom GARCH engine to two daily time series: **Shell PLC** and the **Daily Geopolitical Risk Index (GPR/GRI)**.
 
-The reported sample contains **1,040 aligned observations**.
+The analysis was designed to separate three layers of dependence:
 
-### Marginal model specifications
+1. **Marginal conditional dynamics:** the mean and volatility processes of each series.
+2. **Residual predictive dependence:** whether the standardized innovations retain cross-series linear structure after marginal filtering.
+3. **Conditional covariance dynamics:** whether the dependence between the two standardized innovation processes changes over time.
+
+The empirical workflow combines preliminary time-series diagnostics, multistart maximum-likelihood estimation, nested likelihood-ratio tests, residual diagnostics, Monte Carlo forecasting, asymmetric volatility impulse responses, VAR analysis and DCC/aDCC estimation.
+
+The main empirical finding is deliberately restrained: **the clearest structure in this sample is in the marginal conditional volatilities, not in a reliably identified dynamic correlation process.**
+
+### 8.1 / Data and transformations
+
+The two variables are:
+
+- **Shell PLC:** daily closing share price, quoted in GBp.
+- **Daily GPR/GRI:** the daily geopolitical-risk index developed by Caldara and Iacoviello.
+
+The coursework reports **1,040 aligned transformed observations**. The repository also contains an aligned level-data snapshot at **case_study/shell_gri/data/dataset.csv**: 1,041 dated observations from **31 January 2022 to 16 March 2026**. Taking one logarithmic difference of each level series leaves 1,040 observations.
+
+The original price and index levels are not modelled directly. The analysis uses logarithmic returns for Shell and logarithmic differences for GRI.
+
+For the Shell closing price \(P_t\):
+
+$$
+r_t^S=\log(P_t)-\log(P_{t-1})
+=\log\left(\frac{P_t}{P_{t-1}}\right)
+$$
+
+For the geopolitical risk index \(G_t\):
+
+$$
+r_t^G=\log(G_t)-\log(G_{t-1})
+=\log\left(\frac{G_t}{G_{t-1}}\right)
+$$
+
+This transformation puts both series on a relative-change scale and is more suitable for conditional-moment modelling than the non-stationary level series.
+
+The economic motivation is that geopolitical events can affect energy supply, transport, sanctions, commodity prices and risk premia. The empirical exercise does **not** assume that the index is a direct causal driver of Shell returns. It tests whether the two filtered stochastic processes exhibit additional predictive or covariance dependence.
+
+### 8.2 / Preliminary time-series diagnostics
+
+Before estimating conditional-volatility models, both transformed series were examined using descriptive statistics, autocorrelation functions (ACF), partial autocorrelation functions (PACF), periodograms and standard diagnostic tests.
+
+![ACF and PACF of Shell returns and GRI log-differences](figures/case_study/01_acf_pacf.png)
+
+*Figure 1. ACF/PACF diagnostics for the transformed Shell and GRI series.*
+
+The Shell return series does not display a pronounced linear autocorrelation structure up to 30 lags. This is broadly consistent with limited short-run linear predictability in liquid equity returns.
+
+The GRI log-difference series exhibits more noticeable short-run dependence, particularly at the first lags. This provides a reason to retain ARMA dynamics in the conditional mean of GRI, while a constant conditional mean is sufficient as the selected Shell specification.
+
+![Periodograms and transformed series](figures/case_study/02_periodograms_and_transforms.png)
+
+*Figure 2. Periodograms and transformed observations for Shell and GRI.*
+
+The Shell periodogram has an irregular profile without a clearly dominant frequency. The GRI spectrum has relatively more power at higher frequencies, consistent with short-term fluctuations rather than a stable seasonal cycle. Neither plot provides convincing evidence of a pronounced seasonal component.
+
+#### Conditional heteroskedasticity
+
+The presence of ARCH effects was examined using the ARCH-LM test with 12 lags.
+
+| Diagnostic | Shell | GRI |
+|---|---:|---:|
+| ARCH-LM statistic | 94.644 | 85.497 |
+| Degrees of freedom | 12 | 12 |
+| p-value | 6.192 × 10⁻¹⁵ | 3.653 × 10⁻¹³ |
+
+The null hypothesis of no ARCH effects is strongly rejected for both series. Conditional variance is therefore time-dependent, supporting the use of ARCH/GARCH-type models.
+
+#### Distributional characteristics
+
+Normality was examined using the Jarque–Bera test.
+
+| Diagnostic | Shell | GRI |
+|---|---:|---:|
+| Jarque–Bera statistic | 896.45 | 29.98 |
+| Degrees of freedom | 2 | 2 |
+| p-value | < 2.2 × 10⁻¹⁶ | 3.09 × 10⁻⁷ |
+
+Both empirical distributions deviate significantly from normality. This motivates heavy-tailed likelihood specifications, particularly Student-t innovations, rather than relying exclusively on Gaussian errors.
+
+Taken together, the preliminary diagnostics suggest a useful separation: the conditional mean of Shell is comparatively weakly predictable, GRI has short-run mean dynamics, and both series exhibit substantial conditional heteroskedasticity.
+
+### 8.3 / Marginal ARMA-GJR-GARCH specification
+
+The theoretical motivation of the coursework is connected to stochastic-volatility models, particularly the Heston framework. The empirical implementation, however, estimates a discrete-time conditional-moment model rather than a continuous-time Heston model.
+
+The observation equation is:
+
+$$
+y_t=\mu_t+\varepsilon_t
+$$
+
+with:
+
+$$
+\varepsilon_t=\sqrt{h_t}\,z_t,
+\qquad
+E(z_t\mid\mathcal F_{t-1})=0,
+\qquad
+E(z_t^2\mid\mathcal F_{t-1})=1
+$$
+
+where \(h_t\) is the conditional variance and \(z_t\) is the standardized innovation.
+
+#### Conditional mean
+
+The conditional mean can contain drift, autoregressive terms, moving-average terms and explanatory variables:
+
+$$
+\mu_t
+=
+c+
+\sum_{i=1}^{p}\phi_i y_{t-i}
++
+\sum_{j=1}^{q}\theta_j\varepsilon_{t-j}
++
+X_t'\beta
+$$
+
+For Shell, the selected specification is ARMA(0,0):
+
+$$
+\mu_t^S=c_S
+$$
+
+For GRI, the selected specification is ARMA(1,1):
+
+$$
+\mu_t^G
+=
+c_G+\phi_1r_{t-1}^G
++\theta_1\varepsilon_{t-1}^G
+$$
+
+#### Conditional variance and asymmetric response
+
+The variance equation extends the standard GARCH structure with a GJR term:
+
+$$
+\begin{aligned}
+h_t={}&\omega
++\sum_{i=1}^{r}\alpha_i\varepsilon_{t-i}^{2}\\
+&+\sum_{i=1}^{r}\gamma_i
+\mathbf 1(\varepsilon_{t-i}<0)\varepsilon_{t-i}^{2}\\
+&+\sum_{j=1}^{s}\beta_jh_{t-j}
+\end{aligned}
+$$
+
+The indicator function activates the asymmetric contribution when the corresponding innovation is negative. A positive \(\gamma_i\) therefore allows a negative innovation to contribute more to future conditional variance than a positive innovation of the same absolute size.
+
+The fitted empirical variance models use two ARCH lags, two GARCH lags and two GJR lags.
+
+#### Student-t likelihood
+
+The innovations are modelled using a variance-standardized Student-t distribution with \(\nu>2\) degrees of freedom.
+
+Its conditional density is:
+
+$$
+\begin{aligned}
+f(\varepsilon_t\mid\mathcal F_{t-1})
+={}&
+\frac{\Gamma((\nu+1)/2)}
+{\Gamma(\nu/2)\sqrt{(\nu-2)\pi h_t}}\\
+&\times
+\left(
+1+\frac{\varepsilon_t^2}{(\nu-2)h_t}
+\right)^{-(\nu+1)/2}
+\end{aligned}
+$$
+
+The conditional log-likelihood is accumulated over observations after the initialization or warm-up period:
+
+$$
+\ell(\vartheta)=
+\sum_{t=t_0+1}^{T}
+\log f(\varepsilon_t\mid\mathcal F_{t-1};\vartheta)
+$$
+
+The degrees of freedom are estimated jointly with the mean and variance parameters. This allows the model to account for the heavy tails observed in both empirical series.
+
+### 8.4 / Specification search and multistart estimation
+
+The model-selection procedure was not based on one arbitrarily chosen starting parameter vector.
+
+The coursework considered economically admissible combinations of ARMA mean orders and GJR-GARCH variance orders. Multiple initial parameter configurations were used for each candidate model, after which the resulting likelihood values and residual diagnostics were compared.
+
+The engine's multistart routine receives a list of model specifications and estimates each candidate independently. Failed estimations and non-finite likelihood values are discarded; successful candidates are sorted by log-likelihood, and the best \(k\) fits are returned. The corresponding DCC routine applies the same principle to multivariate specifications.
+
+An important implementation distinction: the multistart function ranks a supplied list of specifications; it does not itself generate the full ARMA/GJR order grid. The candidate specification list is constructed by the empirical workflow.
+
+For the reported marginal comparison, the selected null and extended specifications are:
 
 | Series | Null specification | Extended specification |
 |---|---|---|
 | Shell | ARMA(0,0)-GARCH(0,0), Student-t | ARMA(0,0)-GJR-GARCH(2,2), Student-t |
 | GRI | ARMA(1,1)-GARCH(0,0), Student-t | ARMA(1,1)-GJR-GARCH(2,2), Student-t |
 
-### Model comparison reported in the coursework
+The likelihood-ratio statistic for nested specifications is:
 
-| Series | Log-likelihood: null → full | Parameters: null → full | LR statistic | Reported conclusion |
-|---|---:|---:|---:|---|
-| Shell | 2960.228 → 2995.067 | 3 → 9 | 69.678 | Strong improvement from dynamic GJR variance terms. |
-| GRI | -167.317 → -157.079 | 5 → 11 | 20.476 | LR test favours the extended model; BIC/HQIC prefer the simpler null. |
+$$
+LR=2\left(\ell_{\mathrm{full}}-\ell_{\mathrm{null}}\right)
+$$
 
-The Shell comparison also improves AIC, AICc, BIC, and HQIC. For GRI, AIC/AICc favour the full model, while BIC/HQIC penalize its additional parameters more heavily. This disagreement is retained in the interpretation.
+The comparison adds six variance parameters, so the coursework uses the conventional asymptotic reference:
 
-### Asymmetric shock response
+$$
+LR\sim\chi^2(6)
+$$
 
-The coursework reports the following Monte Carlo impulse-response results for equal-sized standardized shocks:
+#### Model comparison
 
-| Series | Shock | Initial variance response | Half-life |
-|---|---|---:|---:|
-| Shell | +2 standard deviations | 6.77 × 10^-5 | 2 periods |
-| Shell | -2 standard deviations | 8.45 × 10^-5 | 10 periods |
-| GRI | +2 standard deviations | Not tabulated | 2 periods |
-| GRI | -2 standard deviations | Not tabulated | 7 periods |
+| Characteristic | Shell null | Shell full | GRI null | GRI full |
+|---|---:|---:|---:|---:|
+| Observations | 1,040 | 1,040 | 1,040 | 1,040 |
+| Parameters | 3 | 9 | 5 | 11 |
+| Log-likelihood | 2,960.228 | 2,995.067 | -167.317 | -157.079 |
+| Log-likelihood / observation | 2.8519 | 2.8854 | -0.1612 | -0.1513 |
+| AIC | -5,914.456 | -5,972.134 | 344.634 | 336.158 |
+| AICc | -5,914.433 | -5,971.959 | 344.692 | 336.415 |
+| BIC | -5,899.621 | -5,927.628 | 369.360 | 390.553 |
+| HQIC | -5,908.828 | -5,955.249 | 354.015 | 356.794 |
 
-For Shell, the initial negative-shock response is approximately 24.9% larger, and its reported half-life is five times that of the positive shock. For GRI, the negative-shock response decays more slowly, although both responses converge relatively quickly.
+| Series | LR statistic | Degrees of freedom | p-value |
+|---|---:|---:|---:|
+| Shell | 69.678 | 6 | 4.76 × 10⁻¹³ |
+| GRI | 20.476 | 6 | 0.0022775 |
 
-### Multivariate follow-up
+For Shell, the extended specification provides a clear improvement: the log-likelihood rises substantially and all reported information criteria favour the dynamic GJR-GARCH model.
 
-Standardized marginal innovations were passed to VAR and DCC analyses. The coursework did not find convincing evidence of a stable additional VAR predictive structure.
+For GRI, the likelihood-ratio test also supports the extended variance specification. AIC and AICc favour the full model, while BIC and HQIC prefer the simpler null because they penalize the additional parameters more strongly. The coursework retains the extended specification for subsequent analysis because the likelihood-ratio result and residual diagnostics support the inclusion of dynamic variance terms.
 
-The DCC(1,1) Gaussian estimates were statistically insignificant:
+The LR comparison tests the variance extension as a group. It does not imply that every individual GJR coefficient is statistically significant.
+
+### 8.5 / Estimated parameters and residual diagnostics
+
+#### Shell PLC
+
+The selected specification is ARMA(0,0)-GJR-GARCH(2,2) with Student-t innovations.
 
 | Parameter | Estimate | p-value |
 |---|---:|---:|
-| alpha | 0.0284 | 0.4337 |
-| beta | 0.000005 | 0.9946 |
+| Drift | 0.001132 | 0.00266 |
+| \(\omega\) | 0.00001926 | 0.30217 |
+| \(\alpha_1\) | 0.099949 | 0.04942 |
+| \(\alpha_2\) | 0.043746 | 0.09595 |
+| \(\beta_1\) | 0.000000888 | 0.99462 |
+| \(\beta_2\) | 0.773331 | 0.000000063 |
+| \(\nu\) | 4.451748 | 0.000000002 |
+| \(\gamma_1\) | 0.018412 | 0.78463 |
+| \(\gamma_2\) | 0.000001873 | 0.99069 |
 
-The expanded DCC(2,2) Student-t fit showed near-zero ARCH updates, high persistence (beta estimates 0.9886 and 0.0105), and missing standard errors for the dynamic-correlation coefficients. The estimated degrees of freedom were 7.0844.
+The estimated degrees of freedom indicate pronounced heavy tails. The second GARCH lag accounts for most of the estimated volatility persistence. The two GJR coefficients are individually imprecise, so the simulated sign-dependent response should be interpreted as a property of the fitted recursion rather than as strong coefficient-level evidence for asymmetry.
 
-The empirical conclusion is deliberately restrained: the clearer structure in this sample lies in the **marginal conditional volatilities**, not in a reliably identified time-varying correlation process.
+#### GRI
 
-**Reproducibility note:** the raw Shell / Daily GPR files and original `.rds` multistart objects were not included in the supplied materials. The empirical numerical values above are transcribed from the coursework; the `case_study/shell_gri/` scripts provide a path-independent template for re-estimation once those inputs are added. The auxiliary VAR functions used in the coursework were not present in the supplied engine source and are not represented as engine functionality here.
+The selected specification is ARMA(1,1)-GJR-GARCH(2,2), also with Student-t innovations.
+
+| Parameter | Estimate | p-value |
+|---|---:|---:|
+| Drift | -0.00075923 | 0.677802 |
+| \(\phi_1\) | 0.17628850 | 0.00081787 |
+| \(\theta_1\) | -0.78884760 | < 0.000001 |
+| \(\omega\) | 0.02539424 | 0.026937 |
+| \(\alpha_1\) | 0.07930761 | 0.03318396 |
+| \(\alpha_2\) | 0.03505191 | 0.402431 |
+| \(\beta_1\) | 0.00000040 | 0.998655 |
+| \(\beta_2\) | 0.52608440 | 0.00189048 |
+| \(\nu\) | 11.261950 | 0.00116696 |
+| \(\gamma_1\) | 0.00000003 | 0.998655 |
+| \(\gamma_2\) | 0.11200330 | 0.082797 |
+
+Both ARMA coefficients are statistically significant, supporting short-run conditional-mean dynamics in the GRI series. The second GJR coefficient is positive but does not reach the 5% significance threshold. The estimated degrees of freedom are higher than for Shell, indicating comparatively less pronounced tail heaviness.
+
+#### Standardized residual diagnostics
+
+The standardized innovations are obtained as:
+
+$$
+z_t=\frac{\hat\varepsilon_t}{\sqrt{\hat h_t}}
+$$
+
+Their stationarity, remaining serial dependence, conditional heteroskedasticity and distributional characteristics are examined.
+
+| Test | Shell statistic | Shell p-value | GRI statistic | GRI p-value |
+|---|---:|---:|---:|---:|
+| Jarque–Bera | 404.074 | < 0.001 | 38.625 | < 0.001 |
+| ADF | -10.594 | < 0.01 | -11.010 | < 0.01 |
+| Ljung–Box | 5.370 | 0.865 | 8.946 | 0.537 |
+| Ljung–Box on squared residuals | 19.259 | 0.0371 | 4.270 | 0.934 |
+
+The ADF tests reject a unit root in both standardized residual series. The Ljung–Box tests on the residuals do not indicate significant remaining autocorrelation in the conditional mean.
+
+The squared-residual diagnostics differ:
+
+- **Shell:** the p-value of 0.0371 indicates some remaining dependence in squared standardized innovations. The selected model captures the main volatility dynamics but does not remove all detectable second-moment dependence.
+- **GRI:** the p-value of 0.934 indicates no detectable remaining autocorrelation in squared standardized innovations at the tested lag order. The coursework reports that the constant-variance null had a corresponding p-value of 0.0162, so the extended model materially improves the volatility diagnostics.
+
+The Jarque–Bera test rejects Gaussianity for both standardized residual series. Since the fitted innovation distribution is Student-t, rejection of normality is not, by itself, a rejection of the Student-t specification.
+
+![Shell conditional volatility fit](figures/case_study/03_shell_volatility_fit.png)
+
+*Figure 3. Shell rolling volatility and transformed returns.*
+
+![GRI conditional volatility fit](figures/case_study/06_gri_volatility_fit.png)
+
+*Figure 4. GRI rolling volatility and log-differences.*
+
+#### Volatility persistence
+
+For a symmetric innovation distribution with unit variance and no variance regressors, the approximate GJR-GARCH persistence measure is:
+
+$$
+\rho=
+\sum_i\alpha_i+
+\sum_j\beta_j+
+\frac{1}{2}\sum_i\gamma_i
+$$
+
+The corresponding long-run conditional variance is:
+
+$$
+\bar h=\frac{\omega}{1-\rho}
+$$
+
+Using the estimated coefficients:
+
+| Quantity | Shell | GRI |
+|---|---:|---:|
+| Approximate persistence \(\rho\) | 0.9262 | 0.6964 |
+| Long-run variance \(\bar h\) | 0.000261 | 0.08366 |
+| Long-run standard deviation | 1.62% | 0.2892 |
+
+Shell exhibits substantially greater volatility persistence. The model-implied variance returns more slowly to its long-run level than in the GRI process. These persistence values are model-based summaries under the stated symmetric-innovation approximation.
+
+### 8.6 / Monte Carlo impulse responses and asymmetric shock transmission
+
+The engine implements a simulation-based impulse-response function for conditional variance. Unlike a conventional linear impulse response, the GJR-GARCH response depends on the sign and magnitude of the innovation.
+
+The implementation compares two parallel Monte Carlo trajectories:
+
+- A baseline path in which the latest historical innovation is replaced by a randomly generated standardized innovation.
+- A counterfactual path in which the latest historical innovation is replaced by a prespecified standardized shock.
+
+The same future innovations are used in each pair of trajectories. The conditional-variance response at horizon \(h\) is estimated as:
+
+$$
+IRF_h(a)=
+\frac{1}{M}
+\sum_{m=1}^{M}
+\left[
+h_{T+h}^{(m,\mathrm{shock}\ a)}
+-
+h_{T+h}^{(m,\mathrm{baseline})}
+\right]
+$$
+
+The reported half-life is the first horizon at which the absolute response falls below half of its initial magnitude:
+
+$$
+HL(a)=
+\min\left\{
+h\geq1:
+|IRF_h(a)|\leq\frac{1}{2}|IRF_1(a)|
+\right\}
+$$
+
+The empirical exercise uses **5,000 Monte Carlo paths** and a **200-period horizon**.
+
+#### Shell: positive versus negative innovations
+
+| Shock | Initial variance response | Half-life |
+|---|---:|---:|
+| +2 standard deviations | 6.77 × 10⁻⁵ | 2 periods |
+| -2 standard deviations | 8.45 × 10⁻⁵ | 10 periods |
+
+The initial response to the negative shock is approximately **24.9% larger** than the response to the positive shock of equal absolute magnitude. The negative-shock response also persists five times longer according to the reported half-life.
+
+![Shell asymmetric volatility impulse response](figures/case_study/04_shell_irf.png)
+
+*Figure 5. Monte Carlo impulse responses of Shell conditional variance to positive and negative standardized shocks.*
+
+#### GRI: geopolitical-risk shock response
+
+| Shock | Initial variance response | Half-life |
+|---|---:|---:|
+| +2 standard deviations | Not tabulated | 2 periods |
+| -2 standard deviations | Not tabulated | 7 periods |
+
+Negative shocks to GRI also exhibit a longer volatility-response half-life. Both responses converge relatively quickly, but the negative-shock path decays more slowly.
+
+![GRI asymmetric volatility impulse response](figures/case_study/07_gri_irf.png)
+
+*Figure 6. Monte Carlo impulse responses of GRI conditional variance to positive and negative standardized shocks.*
+
+The comparison suggests that Shell volatility is more persistent than GRI volatility. It does **not** establish that geopolitical shocks causally generate Shell volatility: the two marginal IRFs are estimated separately and describe each fitted model's response to its own standardized innovation.
+
+### 8.7 / Monte Carlo forecasting
+
+The Monte Carlo forecasting routine propagates uncertainty through the fitted conditional-mean and conditional-variance recursions.
+
+For each simulated path, future standardized innovations are generated from the fitted Student-t distribution. The conditional mean, innovations and variance are then updated recursively.
+
+The point forecast of conditional variance is calculated as:
+
+$$
+\hat h_{T+k}=
+\frac{1}{M}\sum_{m=1}^{M}h_{T+k}^{(m)}
+$$
+
+Prediction intervals are obtained from the empirical quantiles of the simulated paths:
+
+$$
+PI_{1-\alpha}(T+k)=
+\left[
+Q_{\alpha/2}(h_{T+k}),
+Q_{1-\alpha/2}(h_{T+k})
+\right]
+$$
+
+The empirical forecasts use **5,000 simulated trajectories** and a **30-observation horizon**.
+
+#### Shell forecast
+
+The predicted conditional variance increases from approximately 0.000229 to 0.000244 over the forecast horizon. The corresponding conditional standard deviation rises from approximately 1.51% to 1.56% per observation.
+
+The forecast gradually approaches the estimated long-run conditional variance of approximately 0.000261, consistent with the high persistence of the fitted Shell model.
+
+Because the model is estimated on logarithmic returns, reconstruction of the price level uses cumulative exponentiation:
+
+$$
+\hat P_{T+h}
+=
+P_T\exp\left(
+\sum_{j=1}^{h}\hat r_{T+j}
+\right)
+$$
+
+The coursework reports a Shell drift estimate of 0.001132 per trading observation. This gives a model-implied central price trajectory, but the drift extrapolation should not be interpreted as a validated long-term expected return. The main contribution of the forecast is the propagation of conditional volatility and the resulting uncertainty around the future trajectory.
+
+![Shell Monte Carlo forecast](figures/case_study/05_shell_mc_forecast.png)
+
+*Figure 7. Shell return/volatility forecast and reconstructed price trajectory with Monte Carlo uncertainty.*
+
+#### GRI forecast
+
+The GRI forecast is reconstructed from predicted logarithmic differences. The conditional mean indicates a downward tendency in the forecasted index level, but with substantial uncertainty. The conditional volatility remains around its estimated long-run regime, while the prediction interval expresses uncertainty in future geopolitical-risk movements.
+
+![GRI Monte Carlo forecast](figures/case_study/08_gri_mc_forecast.png)
+
+*Figure 8. GRI conditional-volatility fit and forecast with simulation-based uncertainty.*
+
+### 8.8 / Multivariate analysis of standardized innovations
+
+After fitting the marginal models, the next step is to investigate whether additional dependence remains between the two filtered processes.
+
+Let the vector of marginal innovations be:
+
+$$
+\varepsilon_t=
+\begin{pmatrix}
+\varepsilon_t^S\\
+\varepsilon_t^G
+\end{pmatrix}
+$$
+
+and the diagonal matrix of conditional standard deviations be:
+
+$$
+D_t=
+\begin{pmatrix}
+\sqrt{h_t^S}&0\\
+0&\sqrt{h_t^G}
+\end{pmatrix}
+$$
+
+The standardized innovation vector is:
+
+$$
+z_t=D_t^{-1}\varepsilon_t
+$$
+
+This transformation removes the estimated marginal conditional-volatility scale and provides the input for the multivariate residual-dependence analysis.
+
+#### Contemporaneous and lagged relationships
+
+The standardized innovations were examined using time-series plots and scatterplots of contemporaneous and lagged combinations. The plots do not reveal a strong linear relationship. The contemporaneous relationship is weak, and the lagged combinations do not provide convincing evidence of a stable cross-series dependence structure.
+
+![Contemporaneous and lagged standardized-residual relationships](figures/case_study/09_var_residual_scatterplots.png)
+
+*Figure 9. Contemporaneous and lagged scatterplots of standardized Shell and GRI innovations.*
+
+#### VAR(1)–VAR(4)
+
+To investigate possible remaining linear predictive dependence, bivariate VAR models of orders one through four were estimated:
+
+$$
+z_t=c+\sum_{i=1}^{p}A_i z_{t-i}+u_t
+$$
+
+The first-order model produces one notable result: the first lag of GRI in the Shell equation is negative and statistically significant at the 5% level.
+
+The coefficient remains close to the significance boundary across several lag orders:
+
+| Model | GRI lag in Shell equation | p-value | Significant at 5% |
+|---|---:|---:|---|
+| VAR(1) | -1.2100 | 0.0469 | Yes |
+| VAR(2) | -1.2227 | 0.0449 | Yes |
+| VAR(3) | -1.2499 | 0.0404 | Yes |
+| VAR(4) | -1.1782 | 0.0535 | No |
+
+This coefficient is worth noting, but it does not provide robust evidence of a stable predictive relationship. Its significance is marginal and sensitive to the selected VAR order. The remaining lagged coefficients are generally statistically insignificant, and no corresponding predictive effect from past Shell innovations to GRI is identified.
+
+The information criteria do not identify a unique preferred lag order:
+
+| Criterion | VAR(1) | VAR(2) | VAR(3) | VAR(4) |
+|---|---:|---:|---:|---:|
+| AIC | 17,378.67 | 17,369.68 | 17,356.41 | 17,334.43 |
+| AICc | 17,378.84 | 17,370.04 | 17,357.01 | 17,335.34 |
+| BIC | 17,423.18 | 17,433.97 | 17,440.46 | 17,438.24 |
+| HQIC | 17,395.55 | 17,394.07 | 17,388.30 | 17,373.82 |
+
+AIC, AICc and HQIC favour VAR(4), while BIC favours VAR(1). However, likelihood-ratio tests provide no evidence that increasing the lag order improves the model significantly:
+
+| Comparison | LR statistic | Degrees of freedom | p-value |
+|---|---:|---:|---:|
+| VAR(2) vs. VAR(1) | 2.2750 | 4 | 0.6853 |
+| VAR(3) vs. VAR(2) | 3.1439 | 4 | 0.5340 |
+| VAR(4) vs. VAR(3) | 0.3227 | 4 | 0.9883 |
+
+The VAR analysis therefore does not provide convincing evidence that the standardized marginal innovations contain an additional stable predictive structure. The VAR routines used in the coursework are ancillary analysis code; they are not part of the core GARCH engine source modules.
+
+### 8.9 / Dynamic conditional correlation: DCC and aDCC
+
+The multivariate analysis then turns from conditional means to the dynamic covariance structure.
+
+The conditional covariance matrix is decomposed into marginal volatility and conditional correlation:
+
+$$
+H_t=D_tR_tD_t
+$$
+
+where \(D_t\) contains the marginal conditional standard deviations and \(R_t\) is the conditional correlation matrix.
+
+#### DCC recursion
+
+For standard DCC, the auxiliary covariance matrix follows:
+
+$$
+Q_t=
+\left(1-\sum_i a_i-\sum_j b_j\right)\bar Q
++\sum_i a_i z_{t-i}z_{t-i}'
++\sum_j b_jQ_{t-j}
+$$
+
+The correlation matrix is obtained by normalizing the diagonal elements of \(Q_t\):
+
+$$
+R_t=
+\operatorname{diag}(Q_t)^{-1/2}
+Q_t
+\operatorname{diag}(Q_t)^{-1/2}
+$$
+
+The asymmetric DCC extension introduces a separate response to negative standardized innovations. Define:
+
+$$
+z_t^-=z_t\odot\mathbf 1(z_t<0),
+\qquad
+\bar N=\frac{1}{T}\sum_{t=1}^{T}z_t^-z_t^{-'}
+$$
+
+The aDCC recursion becomes:
+
+$$
+\begin{aligned}
+Q_t={}&
+\left(1-\sum_i a_i-\sum_j b_j\right)\bar Q
+-\sum_k\gamma_k\bar N\\
+&+\sum_i a_i z_{t-i}z_{t-i}'
++\sum_j b_jQ_{t-j}
++\sum_k\gamma_k z_{t-k}^-z_{t-k}^{-'}
+\end{aligned}
+$$
+
+The engine estimates the DCC/aDCC likelihood separately from the marginal GARCH likelihood. It standardizes the marginal innovations, constructs the unconditional correlation and negative-shock moment matrices, filters the Q recursion, normalizes Q into R and evaluates the multivariate Gaussian or Student-t likelihood. The analytic DCC score is implemented through a reverse/adjoint recursion.
+
+#### Rolling correlation: descriptive evidence
+
+A rolling sample correlation with a 50-observation window was examined as a descriptive visualization. Adjacent estimates share 49 observations, so their serial dependence is partly mechanical. The ACF of the rolling-correlation series must therefore not be treated as independent evidence of a persistent conditional-correlation process.
+
+![Rolling correlation and its ACF/PACF](figures/case_study/10_rolling_correlation.png)
+
+*Figure 10. Rolling correlation using a 50-observation window. Overlap between adjacent windows induces mechanical serial dependence.*
+
+#### DCC(1,1): Gaussian innovations
+
+The reference DCC(1,1) estimates are:
+
+| Parameter | Estimate | Standard error | p-value |
+|---|---:|---:|---:|
+| \(\alpha\) | 0.0284 | 0.0363 | 0.4337 |
+| \(\beta\) | 0.000005 | 0.0008 | 0.9946 |
+
+Neither parameter is statistically significant. The estimates do not provide evidence of a meaningful dynamic correlation update mechanism in this specification.
+
+#### DCC(2,2): Student-t innovations
+
+The expanded model produces:
+
+| Parameter | Estimate | Standard error |
+|---|---:|---:|
+| \(\alpha_1\) | 2.01 × 10⁻¹¹ | Not available |
+| \(\alpha_2\) | 3.63 × 10⁻⁹ | Not available |
+| \(\beta_1\) | 0.9886 | Not available |
+| \(\beta_2\) | 0.0105 | Not available |
+| Degrees of freedom \(\nu\) | 7.0844 | 0.8643 |
+
+The p-value for the Student-t degrees of freedom is 2.47 × 10⁻¹⁶. Standard errors for the dynamic-correlation coefficients were unavailable because of identification and numerical-conditioning problems.
+
+The ARCH update coefficients are effectively zero, while the GARCH coefficients sum to approximately 0.9991. This combination indicates an extremely persistent auxiliary correlation process with almost no response to new standardized innovations.
+
+![Estimated DCC conditional correlation](figures/case_study/11_dcc_correlation.png)
+
+*Figure 11. Estimated DCC conditional correlation path.*
+
+The rolling correlation exhibits visible local variation, but the parametric DCC estimates do not provide convincing evidence that these movements can be described by a reliably identified dynamic-correlation recursion. More complex specifications, including asymmetric variants, were also examined; increasing model complexity aggravated the identification problem.
+
+#### Reconstructed conditional covariance
+
+For the reported DCC(2,2) Student-t specification, the estimated conditional covariance matrix at observation \(t=150\) is:
+
+$$
+\hat H_{150}=
+\begin{pmatrix}
+0.0002129&0.0001129\\
+0.0001129&0.0115509
+\end{pmatrix}
+$$
+
+The implied conditional correlation at this observation is approximately 0.072. The matrix shows a substantial difference in marginal variance scales between the two series, while their contemporaneous linear dependence remains relatively weak.
+
+### 8.10 / Joint Student-t distribution and Mahalanobis risk analysis
+
+The estimated marginal volatilities and conditional correlation can be combined to reconstruct a joint conditional distribution of the two innovations.
+
+The reported DCC(2,2) Student-t model estimates:
+
+$$
+\nu=7.0844
+$$
+
+If \(H_t\) denotes the covariance matrix of the bivariate Student-t innovation vector, the corresponding scale matrix is:
+
+$$
+S_t=\frac{\nu-2}{\nu}H_t
+$$
+
+For a two-dimensional innovation vector \(e_t\), the conditional density is:
+
+$$
+\begin{aligned}
+f(e_t\mid\mathcal F_{t-1})
+={}&
+\frac{\Gamma((\nu+2)/2)}
+{\Gamma(\nu/2)(\nu-2)\pi\sqrt{|H_t|}}\\
+&\times
+\left(
+1+\frac{e_t'H_t^{-1}e_t}{\nu-2}
+\right)^{-(\nu+2)/2}
+\end{aligned}
+$$
+
+This representation combines the estimated marginal conditional variances, their covariance and the heavy-tailed joint innovation distribution.
+
+![Conditional bivariate Student-t density](figures/case_study/12_joint_student_t_density.png)
+
+*Figure 12. Conditional bivariate Student-t density reconstructed from the estimated covariance matrix at observation 150.*
+
+#### Mahalanobis distance
+
+The squared Mahalanobis distance measures the joint deviation of an observation from the conditional mean while accounting for the full covariance structure:
+
+$$
+D_t^2=e_t'H_t^{-1}e_t
+$$
+
+For a covariance-standardized bivariate Student-t distribution:
+
+$$
+D_t^2\sim\frac{\nu-2}{\nu}\,2F_{2,\nu}
+$$
+
+The corresponding 95% threshold is:
+
+$$
+q_{0.95}=
+\frac{\nu-2}{\nu}\,
+2F_{2,\nu;0.95}
+$$
+
+This provides a multivariate reference for identifying observations with unusually large joint deviations, rather than examining extreme values in each marginal series independently.
+
+![95% Mahalanobis region](figures/case_study/13_mahalanobis_region.png)
+
+*Figure 13. Joint 95% Mahalanobis region under the estimated covariance structure.*
+
+![Squared Mahalanobis distances](figures/case_study/14_mahalanobis_distance.png)
+
+*Figure 14. Empirical squared Mahalanobis distances and comparison of the empirical distribution with the theoretical bivariate Student-t reference.*
+
+The empirical distribution is concentrated around lower values and exhibits a longer upper tail. This analysis provides an additional way to examine joint extremes and the adequacy of the heavy-tailed multivariate representation.
+
+### 8.11 / Empirical conclusions
+
+The case study produces several distinct findings.
+
+**1. Conditional volatility is the strongest marginal structure.** Both Shell returns and GRI log-differences exhibit highly significant ARCH effects. The extended GJR-GARCH specifications improve the likelihood relative to their constant-variance alternatives.
+
+**2. The two processes have different volatility persistence.** The approximate persistence measure is about 0.926 for Shell and 0.696 for GRI. This is consistent with the slower decay of Shell volatility shocks.
+
+**3. Negative shocks produce more persistent volatility responses in the fitted models.** For Shell, the initial negative-shock variance response is approximately 24.9% larger than the positive-shock response, and its half-life is five times longer. The GRI negative-shock half-life is also longer, although both responses decay relatively quickly. Individual GJR coefficients are not strongly significant, so the IRF asymmetry should be interpreted as a simulated feature of the fitted recursion rather than definitive coefficient-level evidence.
+
+**4. Marginal filtering removes most detectable linear structure.** The VAR analysis of standardized innovations does not establish a robust additional predictive relationship. The negative GRI lag in the Shell equation is close to the 5% boundary and loses significance in VAR(4); adding further lags does not significantly improve the model.
+
+**5. Dynamic correlation is not reliably identified.** The DCC(1,1) parameters are statistically insignificant. The expanded DCC(2,2) Student-t model produces near-zero ARCH updates, very high persistence and unavailable standard errors for the dynamic-correlation coefficients.
+
+**6. The joint distribution remains useful for risk description.** The reconstructed covariance matrix and bivariate Student-t distribution provide a framework for analysing joint innovation risk and multivariate outliers, even though the evidence for time-varying correlation is weak.
+
+Overall, the empirical structure is concentrated in the **marginal conditional variances**, rather than in a robust multivariate predictive or dynamic-correlation mechanism. The case study demonstrates both the capabilities of the engine and the numerical identification challenges that arise when more complex multivariate structures are introduced.
 
 ---
 
-## 09 / Quick start
+## 09 / Data availability and reproducibility
 
-### Load the source modules
+The repository contains an aligned daily level-data snapshot at:
 
-```r
-source("scripts/load_engine.R")
-```
+- **case_study/shell_gri/data/dataset.csv**
+- Columns: **date**, **shell**, **GRI**
+- 1,041 level observations, from 31 January 2022 to 16 March 2026.
+- 1,040 observations after taking first logarithmic differences.
 
-### Estimate a univariate model
+The repository also contains the empirical workflow scripts and CSV files with the numerical model-comparison and impulse-response results reported in the coursework.
 
-```r
-specs <- list(
-  data = returns,
-  drift = mean(returns),
-  start_ar = numeric(0),
-  start_ma = numeric(0),
-  level_exog = matrix(numeric(0), 0, 0),
-  start_level_exog = numeric(0),
-  omega = 0.01,
-  start_alpha = c(0.04, 0.03),
-  start_beta = c(0.62, 0.18),
-  var_exog = matrix(numeric(0), 0, 0),
-  start_var_exog = numeric(0),
-  start_df = 8,
-  start_GJR = c(0.03, 0.02),
-  fracdiff = FALSE,
-  d = 0.4,
-  density = "t",
-  method = "BFGS",
-  gradient = "numeric",
-  learning_rate = 1e-4,
-  convergence = 1e-5,
-  convergence_ll = 1e-7,
-  convergence_grad = 1e-5,
-  iterations = 3000,
-  inert = 0.85,
-  eta_plus = 1.02,
-  eta_minus = 0.5,
-  eps = 1e-4,
-  mean_last = 60,
-  c1 = 1e-4,
-  c2 = 0.9,
-  eps_gradient = 1e-5,
-  eps_hessian = 1e-4
-)
+There are, however, several reproducibility qualifications:
 
-specs <- inverse_reparametrization(specs, model = "GARCH")
-model <- GARCH_estimator(specs)
+- The original raw Shell and Daily GPR source files are not included.
+- The current **00_prepare_data.R** script expects external files named **SHEL.UK.csv** and **GRI.xlsx**; the aligned **dataset.csv** snapshot is present separately. To run the pipeline from the committed snapshot, the preparation step must be adapted to read that file, or the original raw inputs must be placed at the paths expected by the script.
+- The original saved **.rds** multistart objects are not included. The committed fitting script provides a re-estimation template with randomized starting values; it does not reproduce the original saved optimization objects byte-for-byte.
+- The VAR analysis reported in the coursework used ancillary VAR routines that are not part of the supplied core GARCH engine source. VAR results are therefore documented as part of the empirical study, not advertised as a built-in engine function.
+- The numerical tables in this section are transcribed from the completed coursework. The figures are crops of plots reproduced in that report, not newly generated model runs.
 
-fitted <- fit(model)
-report <- summary_GARCH(model)
-
-forecast <- predict_GARCH_MC(model, h = 30, M = 5000, alpha = 0.05)
-irf_up <- IRF_GARCH(model, h = 150, shock = 2, M = 5000)
-irf_down <- IRF_GARCH(model, h = 150, shock = -2, M = 5000)
-```
-
-### Estimate a DCC model
-
-```r
-# errors: T x N matrix of marginal GARCH innovations
-# volatility: T x N matrix of marginal conditional standard deviations
-
-dcc_specs <- list(
-  data = errors,
-  volatility = volatility,
-  start_alpha = c(0.04),
-  start_beta = c(0.90),
-  start_gamma = numeric(0),
-  start_df = log(8 - 2),
-  density = "t",
-  method = "BFGS",
-  gradient = "analytic",
-  learning_rate = 1e-4,
-  convergence = 1e-7,
-  convergence_ll = 1e-9,
-  convergence_grad = 1e-6,
-  iterations = 3000,
-  inert = 0.85,
-  eta_plus = 1.02,
-  eta_minus = 0.5,
-  c1 = 1e-4,
-  c2 = 0.9,
-  eps_gradient = 1e-5,
-  eps_hessian = 1e-4,
-  ridge = 1e-8
-)
-
-dcc_specs <- inverse_reparametrization(dcc_specs, model = "DCC")
-dcc_model <- DCC_estimator(dcc_specs)
-dcc_fit <- fit_DCC(dcc_model)
-```
-
-See `examples/` for synthetic workflows and `case_study/shell_gri/` for the empirical analysis template.
+The case-study scripts are intended as a path-relative starting point for re-estimation once the corresponding data inputs and model configuration are available.
 
 ---
 
-## 10 / Repository layout
+## 10 / Repository structure
 
-```text
-GARCH-optimizer/
-├── R/
-│   ├── 00_helpers.R
-│   ├── 01_garch_estimator.R
-│   ├── 02_garch_methods.R
-│   ├── 03_dcc_estimator.R
-│   ├── 04_dcc_methods.R
-│   └── 05_reparameterization.R
-├── examples/
-├── case_study/
-│   └── shell_gri/
-├── tests/
-│   └── testthat/
-├── docs/
-├── figures/
-├── man/
-├── scripts/
-│   └── load_engine.R
-├── .github/workflows/
-│   └── R-CMD-check.yaml
-├── DESCRIPTION
-├── NAMESPACE
-├── LICENSE
-└── README.md
-```
+The current repository is organized as source modules, technical notes and an empirical case study:
 
-## 11 / Tests and dependencies
+- **R/00_helpers.R** — helper functions and common utilities.
+- **R/01_garch_estimator.R** — univariate ARMA-GARCH/GJR-GARCH likelihood and optimization.
+- **R/02_garch_methods.R** — filtering, summaries, Monte Carlo forecasting and impulse-response functions.
+- **R/03_dcc_estimator.R** — multivariate DCC/aDCC estimation and likelihood.
+- **R/04_dcc_methods.R** — DCC filtering and Monte Carlo forecasting.
+- **R/05_reparameterization.R** — natural-scale and optimizer-scale parameter transformations.
+- **docs/architecture.md** — estimation architecture.
+- **docs/optimization.md** — optimizer details.
+- **docs/parameterization.md** — parameter constraints and transformations.
+- **docs/reproducibility.md** — current reproducibility notes.
+- **case_study/shell_gri/** — Shell–GRI preparation, marginal estimation, forecasts, IRF and DCC workflow.
+- **case_study/shell_gri/data/** — aligned daily data snapshot and data notes.
+- **case_study/shell_gri/results/** — reported coursework comparison tables.
 
-Install the packages used by the tests, diagnostics, and examples:
+The repository currently contains R source modules rather than a released CRAN package. It does not yet include a formal package DESCRIPTION/NAMESPACE setup or a committed automated test suite.
 
-```r
-install.packages(c("testthat", "tseries", "ggplot2", "patchwork", "readxl"))
-# Optional: required for Hansen skewed-t Monte Carlo draws.
-install.packages("sstvars")
-```
+---
 
-Run the package checks from the project root:
+## 11 / Scope and limitations
 
-```bash
-R CMD check .
-```
+The project is an actively developed research engine. The empirical case study is a demonstration on two selected daily processes, not a universal model of energy prices or geopolitical risk.
 
-The test suite covers utility functions, parameter transformations, univariate GARCH estimation and filtering, Monte Carlo forecasts, IRF dimensions, and a small DCC estimation smoke test. These tests were authored against the supplied API but were not executed in the build environment because R was unavailable. Run `R CMD check .` locally before treating the project as a validated release.
+The results should be interpreted with the following limitations in mind:
 
-## 12 / Current status
+- **Sample dependence:** the estimates describe the selected 2022–2026 sample and may not generalize to other periods or assets.
+- **Model selection:** multistart estimation reduces dependence on a single initialization but does not prove that the global likelihood maximum has been found.
+- **Asymmetry inference:** the GJR terms are included in the selected specifications, but their individual standard errors and p-values are not uniformly strong. Simulated asymmetric IRFs are conditional on the fitted parameter estimates.
+- **Residual diagnostics:** the Shell squared-residual Ljung–Box result indicates some remaining second-moment dependence.
+- **DCC identification:** the expanded DCC model has near-zero shock updates and lacks standard errors for its dynamic-correlation parameters. Its fitted correlation dynamics should not be treated as reliably established.
+- **Causality:** neither the marginal GARCH estimates nor the residual VAR analysis establishes a causal effect of geopolitical risk on Shell returns.
+- **Reproducibility:** raw input files and saved multistart objects are not included; the empirical workflow requires those materials or adaptation to the aligned dataset snapshot.
 
-This is an actively developed research engine. The supplied likelihood and optimization algorithms are organized into separate source modules; the implementation is not presented as a CRAN release or a fully benchmarked production library.
-
-The supplied source also contained empty `state_space()` and `predict()` placeholders. They are intentionally omitted from the active API. The implemented forecast entry points are `predict_GARCH_MC()` and `predict_DCC_MC()`.
+The empirical analysis is therefore best read as a demonstration of the estimation, filtering, simulation and multivariate-risk capabilities of the engine, including the cases where additional model complexity is not supported by the data.
