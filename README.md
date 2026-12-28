@@ -330,6 +330,8 @@ The DCC analytic gradient uses a reverse/adjoint recursion through the Q process
 
 This case study demonstrates the application of the custom GARCH engine to two daily time series: **Shell PLC** and the **Daily Geopolitical Risk Index (GPR/GRI)**.
 
+<img width="446" height="407" alt="image" src="https://github.com/user-attachments/assets/a08b8dc1-d26a-4f0b-adc1-f09ef1ad0b90" />
+
 The analysis was designed to separate three layers of dependence:
 
 1. **Marginal conditional dynamics:** the mean and volatility processes of each series.
@@ -373,7 +375,8 @@ The economic motivation is that geopolitical events can affect energy supply, tr
 
 Before estimating conditional-volatility models, both transformed series were examined using descriptive statistics, autocorrelation functions (ACF), partial autocorrelation functions (PACF), periodograms and standard diagnostic tests.
 
-![ACF and PACF of Shell returns and GRI log-differences](figures/case_study/01_acf_pacf.png)
+<img width="380" height="342" alt="image" src="https://github.com/user-attachments/assets/aefabc6a-7af2-48b1-9a33-e7acf4106c73" />
+
 
 *Figure 1. ACF/PACF diagnostics for the transformed Shell and GRI series.*
 
@@ -381,7 +384,8 @@ The Shell return series does not display a pronounced linear autocorrelation str
 
 The GRI log-difference series exhibits more noticeable short-run dependence, particularly at the first lags. This provides a reason to retain ARMA dynamics in the conditional mean of GRI, while a constant conditional mean is sufficient as the selected Shell specification.
 
-![Periodograms and transformed series](figures/case_study/02_periodograms_and_transforms.png)
+<img width="427" height="412" alt="image" src="https://github.com/user-attachments/assets/892591d6-d26d-453e-9adb-ec79e1c13017" />
+
 
 *Figure 2. Periodograms and transformed observations for Shell and GRI.*
 
@@ -631,11 +635,11 @@ The squared-residual diagnostics differ:
 
 The Jarque–Bera test rejects Gaussianity for both standardized residual series. Since the fitted innovation distribution is Student-t, rejection of normality is not, by itself, a rejection of the Student-t specification.
 
-![Shell conditional volatility fit](figures/case_study/03_shell_volatility_fit.png)
+<img width="693" height="622" alt="image" src="https://github.com/user-attachments/assets/75be3791-25cd-4a5e-8959-f3789035711d" />
 
 *Figure 3. Shell rolling volatility and transformed returns.*
 
-![GRI conditional volatility fit](figures/case_study/06_gri_volatility_fit.png)
+<img width="383" height="329" alt="image" src="https://github.com/user-attachments/assets/660fbb09-3b53-4a68-b2e8-599d8bc46cac" />
 
 *Figure 4. GRI rolling volatility and log-differences.*
 
@@ -709,7 +713,7 @@ The empirical exercise uses **5,000 Monte Carlo paths** and a **200-period horiz
 
 The initial response to the negative shock is approximately **24.9% larger** than the response to the positive shock of equal absolute magnitude. The negative-shock response also persists five times longer according to the reported half-life.
 
-![Shell asymmetric volatility impulse response](figures/case_study/04_shell_irf.png)
+<img width="713" height="580" alt="image" src="https://github.com/user-attachments/assets/2a0119f8-1c8e-4531-a474-2d212dee5ada" />
 
 *Figure 5. Monte Carlo impulse responses of Shell conditional variance to positive and negative standardized shocks.*
 
@@ -722,7 +726,7 @@ The initial response to the negative shock is approximately **24.9% larger** tha
 
 Negative shocks to GRI also exhibit a longer volatility-response half-life. Both responses converge relatively quickly, but the negative-shock path decays more slowly.
 
-![GRI asymmetric volatility impulse response](figures/case_study/07_gri_irf.png)
+<img width="672" height="609" alt="image" src="https://github.com/user-attachments/assets/6b9ba2be-f932-4e3e-8b48-2b667136bf49" />
 
 *Figure 6. Monte Carlo impulse responses of GRI conditional variance to positive and negative standardized shocks.*
 
@@ -771,7 +775,7 @@ $$
 
 The coursework reports a Shell drift estimate of 0.001132 per trading observation. This gives a model-implied central price trajectory, but the drift extrapolation should not be interpreted as a validated long-term expected return. The main contribution of the forecast is the propagation of conditional volatility and the resulting uncertainty around the future trajectory.
 
-![Shell Monte Carlo forecast](figures/case_study/05_shell_mc_forecast.png)
+<img width="668" height="560" alt="image" src="https://github.com/user-attachments/assets/7d10b4aa-fe7e-4ae5-aa01-287ecc8c8add" />
 
 *Figure 7. Shell return/volatility forecast and reconstructed price trajectory with Monte Carlo uncertainty.*
 
@@ -779,7 +783,7 @@ The coursework reports a Shell drift estimate of 0.001132 per trading observatio
 
 The GRI forecast is reconstructed from predicted logarithmic differences. The conditional mean indicates a downward tendency in the forecasted index level, but with substantial uncertainty. The conditional volatility remains around its estimated long-run regime, while the prediction interval expresses uncertainty in future geopolitical-risk movements.
 
-![GRI Monte Carlo forecast](figures/case_study/08_gri_mc_forecast.png)
+<img width="385" height="343" alt="image" src="https://github.com/user-attachments/assets/e89b9bf9-01d8-4ad3-9137-e0a145cdaa7e" />
 
 *Figure 8. GRI conditional-volatility fit and forecast with simulation-based uncertainty.*
 
@@ -819,7 +823,7 @@ This transformation removes the estimated marginal conditional-volatility scale 
 
 The standardized innovations were examined using time-series plots and scatterplots of contemporaneous and lagged combinations. The plots do not reveal a strong linear relationship. The contemporaneous relationship is weak, and the lagged combinations do not provide convincing evidence of a stable cross-series dependence structure.
 
-![Contemporaneous and lagged standardized-residual relationships](figures/case_study/09_var_residual_scatterplots.png)
+<img width="426" height="391" alt="image" src="https://github.com/user-attachments/assets/dffa2b1a-6dfd-439c-bfda-a1bcb3481989" />
 
 *Figure 9. Contemporaneous and lagged scatterplots of standardized Shell and GRI innovations.*
 
@@ -922,7 +926,7 @@ The engine estimates the DCC/aDCC likelihood separately from the marginal GARCH 
 
 A rolling sample correlation with a 50-observation window was examined as a descriptive visualization. Adjacent estimates share 49 observations, so their serial dependence is partly mechanical. The ACF of the rolling-correlation series must therefore not be treated as independent evidence of a persistent conditional-correlation process.
 
-![Rolling correlation and its ACF/PACF](figures/case_study/10_rolling_correlation.png)
+<img width="679" height="645" alt="image" src="https://github.com/user-attachments/assets/6bb0fbd1-6dc9-41ba-8def-cfc4ff450443" />
 
 *Figure 10. Rolling correlation using a 50-observation window. Overlap between adjacent windows induces mechanical serial dependence.*
 
@@ -953,7 +957,7 @@ The p-value for the Student-t degrees of freedom is 2.47 × 10⁻¹⁶. Standard
 
 The ARCH update coefficients are effectively zero, while the GARCH coefficients sum to approximately 0.9991. This combination indicates an extremely persistent auxiliary correlation process with almost no response to new standardized innovations.
 
-![Estimated DCC conditional correlation](figures/case_study/11_dcc_correlation.png)
+<img width="659" height="617" alt="image" src="https://github.com/user-attachments/assets/9bea318f-7609-4e31-be49-b214df1450b1" />
 
 *Figure 11. Estimated DCC conditional correlation path.*
 
@@ -1006,7 +1010,7 @@ $$
 
 This representation combines the estimated marginal conditional variances, their covariance and the heavy-tailed joint innovation distribution.
 
-![Conditional bivariate Student-t density](figures/case_study/12_joint_student_t_density.png)
+<img width="451" height="407" alt="image" src="https://github.com/user-attachments/assets/73eb8b6f-1a4b-4311-ba85-d5d35007bc61" />
 
 *Figure 12. Conditional bivariate Student-t density reconstructed from the estimated covariance matrix at observation 150.*
 
@@ -1034,11 +1038,11 @@ $$
 
 This provides a multivariate reference for identifying observations with unusually large joint deviations, rather than examining extreme values in each marginal series independently.
 
-![95% Mahalanobis region](figures/case_study/13_mahalanobis_region.png)
+<img width="711" height="631" alt="image" src="https://github.com/user-attachments/assets/0eb54e6a-46d0-4d3d-bf33-3ba5c264752d" />
 
 *Figure 13. Joint 95% Mahalanobis region under the estimated covariance structure.*
 
-![Squared Mahalanobis distances](figures/case_study/14_mahalanobis_distance.png)
+<img width="392" height="348" alt="image" src="https://github.com/user-attachments/assets/fe4d82c5-b03b-4f2d-866f-f8c27f80ce4c" />
 
 *Figure 14. Empirical squared Mahalanobis distances and comparison of the empirical distribution with the theoretical bivariate Student-t reference.*
 
