@@ -1,6 +1,6 @@
-# GARCH-optimizer
+# Quantitative library
 
-### A custom maximum-likelihood engine for ARMA-GARCH and DCC models in R
+### A custom maximum-likelihood engine for univariate and multivariate time series models in R
 
 A research-oriented volatility-modelling engine built around custom likelihood recursions, constrained parameter transformations, independently configurable derivative methods, and several optimization routines.
 
