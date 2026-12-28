@@ -1,0 +1,5 @@
+series,shock,first_variance_response,half_life_periods,notes
+Shell,+2 sigma,0.0000677,2,Transcribed from the coursework; MC impulse response
+Shell,-2 sigma,0.0000845,10,Transcribed from the coursework; MC impulse response
+GRI,+2 sigma,,2,Half-life transcribed from the coursework; initial response not reported numerically
+GRI,-2 sigma,,7,Half-life transcribed from the coursework; initial response not reported numerically
