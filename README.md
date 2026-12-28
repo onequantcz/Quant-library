@@ -696,10 +696,10 @@ The reported half-life is the first horizon at which the absolute response falls
 
 ```math
 HL(a)=
-\min\left\{
+\min\{
 h\geq1:
 |IRF_h(a)|\leq\frac{1}{2}|IRF_1(a)|
-\right\}
+\}
 ```
 
 The empirical exercise uses **5,000 Monte Carlo paths** and a **200-period horizon**.
